@@ -1,69 +1,69 @@
-# FaN-De: Fake News Detector 📰
+# FaN-De: Fake News Detector
 
-> Fake-news classifier with **Sentence-BERT** semantic embeddings and **live web retrieval** (gnews) — a lightweight RAG pipeline for real-time fact context.
-
-[![Python](https://img.shields.io/badge/Python-3.x-blue?logo=python)](https://python.org)
-[![HuggingFace](https://img.shields.io/badge/HuggingFace-Transformers-yellow?logo=huggingface)](https://huggingface.co)
+Fake-news detection and fact-verification web application combining **Sentence-BERT (`all-mpnet-base-v2`)** semantic embeddings, **scikit-learn (SVC)** classification, **trusted-fact cosine similarity RAG features**, live **Google News (`gnews`)** retrieval, and a **FastAPI** backend serving the static frontend UI.
 
 ## How It Works
 
-Unlike keyword-matching or frequency-based classifiers, FaN-De uses **Sentence-BERT** to understand the semantic meaning of a news article. It also fetches real-time related articles via gnews to provide live fact context — making it a lightweight RAG pipeline.
-
-```
-Article text
-     │
-     ▼
-Sentence-BERT embedding (DistilBERT base)
-     │
-     ├── Cosine similarity vs. labeled training set
-     │
-     ▼
-gnews live retrieval ── top real-time related articles
-     │
-     ▼
-Hybrid credibility score -> Fake / Real verdict
-```
-
-## Features
-
-- **Semantic Understanding** — Sentence-BERT captures meaning, not just keywords
-- **Live Fact Context** — gnews fetches related real articles at inference time
-- **Scikit-learn Pipeline** — trained on labeled CSV; Precision / Recall / F1 evaluation
-- **Full-stack Web App** — React/Vite frontend + Python Flask backend
-- **Pre-trained Models** — model.pkl, label_encoder.pkl, fact_embeddings.pkl included
+1. **Preprocessing & Embeddings:** Input news text is normalized (`backend/app/predictor.py`) and encoded with `SentenceTransformer("all-mpnet-base-v2")`.
+2. **Trusted-Fact RAG Features:** Computes semantic similarity statistics (max, mean, top-3 mean) against stored verified statements (`trusted_facts.pkl` + `fact_embeddings.pkl`).
+3. **Classification + Live Verification:** Evaluates article authenticity with `model.pkl` + `label_encoder.pkl` and optionally queries Google News (`gnews`) per extracted claim (`POST /api/analyze`).
 
 ## Tech Stack
 
 | Component | Technology |
-|---|---|
-| Embeddings | sentence-transformers (DistilBERT) |
-| Live Retrieval | gnews |
-| ML Pipeline | scikit-learn |
-| Backend | Python Flask |
-| Frontend | React (Vite) |
-| Data | fake_or_real_news.csv (Kaggle) |
+| :--- | :--- |
+| API & Static UI Server | FastAPI + Uvicorn (`backend/app/main.py`) |
+| Frontend UI | Vanilla HTML / CSS / JavaScript (`backend/static/`) |
+| Embeddings | `sentence-transformers` (`all-mpnet-base-v2`) |
+| Classifier | `scikit-learn` (`model.pkl` / `label_encoder.pkl`) |
+| Live News Retrieval | `gnews`, `feedparser`, `beautifulsoup4` |
 
-## Setup
+## Setup and Running Locally
+
+> Run commands from the **repository root** (`Fake_News_Detector/`), because `backend/app/main.py` imports `backend.app.*` modules and reads `.pkl` artifacts in the root directory.
 
 ```bash
-git clone https://github.com/mangalrohan05/Fake_News_Detector
-cd Fake_News_Detector/backend
-pip install -r requirements.txt
-python app.py   # starts Flask on :5000
+git clone https://github.com/mangalrohan05/Fake_News_Detector.git
+cd Fake_News_Detector
 
-# Frontend (new terminal)
-cd ../frontend
-npm install && npm run dev
+python -m venv venv
+# Windows:
+.\venv\Scripts\activate
+# Linux/macOS:
+source venv/bin/activate
+
+pip install -r backend/requirements.txt
+
+# Launch FastAPI API + static web UI on http://localhost:8000
+uvicorn backend.app.main:app --reload --port 8000
+```
+
+- **Web App:** [http://localhost:8000](http://localhost:8000)
+- **Interactive API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
+- **API Status:** `GET /api/status`, `POST /api/analyze`, `GET/POST /api/trusted-facts`, `GET /api/live-search?q=...`
+
+### Optional: Retrain Classifier & Embeddings
+
+```bash
+python -m backend.app.train
 ```
 
 ## Repository Structure
 
-```
+```text
 Fake_News_Detector/
-├── Fake_News_Detection.ipynb  # Exploration & training notebook
-├── backend/                   # Flask API
-├── model.pkl                  # Trained classifier
-├── label_encoder.pkl
-├── fact_embeddings.pkl        # Pre-computed fact embeddings
-└── fake_or_real_news.csv      # Training dataset
+├── backend/
+│   ├── app/
+│   │   ├── main.py              # FastAPI endpoints & static UI mount
+│   │   ├── predictor.py         # Sentence-BERT + trusted-fact RAG & gnews inference
+│   │   ├── train.py             # Training & .pkl artifact generator
+│   │   └── config.py            # Paths, model config & default trusted facts
+│   ├── static/                  # HTML/CSS/JS single-page UI served at /
+│   └── requirements.txt         # Python dependencies
+├── Fake_News_Detection.ipynb    # Experimentation notebook
+├── fake_or_real_news.csv        # Training dataset
+├── model.pkl                    # Pre-trained classifier
+├── label_encoder.pkl            # Class label encoder
+├── fact_embeddings.pkl          # Pre-computed trusted-fact vectors
+└── trusted_facts.pkl            # Stored reference facts
 ```
